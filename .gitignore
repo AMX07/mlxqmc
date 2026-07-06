@@ -1,0 +1,7 @@
+.venv-jax/
+.venv-mlx/
+__pycache__/
+*.pyc
+.pytest_cache/
+thirdparty/oneqmc/
+thirdparty/folx/
