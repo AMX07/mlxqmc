@@ -23,14 +23,8 @@ def pairwise_self_distance_full(x: mx.array, eps: float = 1e-10) -> mx.array:
     return norm(diffs, axis=-1, eps=eps)
 
 
-def triu_self_distance(x: mx.array, eps: float = 1e-26) -> mx.array:
-    """Upper-triangle (i<j) pairwise distances as a flat vector.
+def triu_mask(n: int) -> mx.array:
+    """Constant strict upper-triangle mask (i<j), shape (n, n), float 0/1."""
+    import numpy as np
 
-    Matches masked_pairwise_self_distance(full=False): distance() with the
-    given eps inside the sqrt.
-    """
-    n = x.shape[-2]
-    diffs = x[..., :, None, :] - x[..., None, :, :]
-    d = norm(diffs, axis=-1, eps=eps)
-    rows, cols = zip(*[(i, j) for i in range(n) for j in range(i + 1, n)])
-    return d[..., mx.array(rows), mx.array(cols)]
+    return mx.array(np.triu(np.ones((n, n), dtype=np.float32), k=1))

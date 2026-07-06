@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import mlx.core as mx
 
-from .geom import pairwise_diffs, triu_self_distance
+from .geom import pairwise_diffs, triu_mask
 from .layers import softplus
 from .slogdet import slogdet
 from .transformer import electron_transformer
@@ -55,14 +55,20 @@ def evaluate_se_envelope(diffs_xyz, coef, exponents):
 
 
 def jastrow_factor(r, spins, alphas):
-    """Cusp-type double-exponential Jastrow (masked_jastrow_factor, unmasked)."""
+    """Cusp-type double-exponential Jastrow (masked_jastrow_factor, unmasked).
+
+    Uses a full pairwise matrix with a constant strict-upper-triangle mask
+    instead of index gathering: MLX's gather has no forward-mode rule for its
+    backward scatter, which would break the nested-AD Laplacian oracle.
+    """
     alpha_par = softplus(alphas[0])
     alpha_anti = softplus(alphas[1])
-    dists = triu_self_distance(r)  # eps=1e-26 inside sqrt
-    spin_diff = triu_self_distance(spins[:, None])
-    anti = spin_diff > 1.0  # spin difference is 0 (same) or 2 (opposite)
-    j_par = (-0.25 * alpha_par * mx.exp(-dists / alpha_par) * (1 - anti)).sum(-1)
-    j_anti = (-0.5 * alpha_anti * mx.exp(-dists / alpha_anti) * anti).sum(-1)
+    diffs = r[:, None, :] - r[None, :, :]
+    dists = mx.sqrt((diffs * diffs).sum(-1) + 1e-26)  # oneqmc eps inside sqrt
+    anti = (spins[:, None] != spins[None, :]).astype(dists.dtype)
+    tri = triu_mask(r.shape[0])
+    j_par = (-0.25 * alpha_par * mx.exp(-dists / alpha_par) * (1 - anti) * tri).sum()
+    j_anti = (-0.5 * alpha_anti * mx.exp(-dists / alpha_anti) * anti * tri).sum()
     return j_par + j_anti
 
 

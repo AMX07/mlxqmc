@@ -20,15 +20,20 @@ def inv(a: mx.array) -> mx.array:
     return mx.linalg.inv(a, stream=mx.cpu)
 
 
+def _first(x):
+    # MLX passes a bare array (not a tuple) for single-argument functions.
+    return x if isinstance(x, mx.array) else x[0]
+
+
 @inv.jvp
 def inv_jvp(primals, tangents, output):
-    (da,) = tangents
+    da = _first(tangents)
     return -output @ da @ output
 
 
 @inv.vjp
 def inv_vjp(primals, cotangents, output):
-    ct = cotangents
+    ct = _first(cotangents)
     it = mx.swapaxes(output, -1, -2)
     return -(it @ ct @ it)
 
@@ -52,8 +57,8 @@ def slogdet(a: mx.array):
 
 @slogdet.jvp
 def slogdet_jvp(primals, tangents, output):
-    (a,) = primals
-    (da,) = tangents
+    a = _first(primals)
+    da = _first(tangents)
     sign, _ = output
     a_inv = inv(a)
     dlogdet = mx.einsum("...ij,...ji->...", a_inv, da)
@@ -62,7 +67,7 @@ def slogdet_jvp(primals, tangents, output):
 
 @slogdet.vjp
 def slogdet_vjp(primals, cotangents, output):
-    (a,) = primals
+    a = _first(primals)
     _, ct_logdet = cotangents
     a_inv_t = mx.swapaxes(inv(a), -1, -2)
     return ct_logdet[..., None, None] * a_inv_t
@@ -70,7 +75,7 @@ def slogdet_vjp(primals, cotangents, output):
 
 @slogdet.vmap
 def slogdet_vmap(inputs, axes):
-    (a,) = inputs
-    (ax,) = axes
+    a = _first(inputs)
+    ax = axes if isinstance(axes, int) else axes[0]
     a = mx.moveaxis(a, ax, 0)
     return slogdet(a), (0, 0)
