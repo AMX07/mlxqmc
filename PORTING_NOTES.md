@@ -69,6 +69,23 @@ SPEC.md and the oneqmc source, and perf observations.
 
 ## MLX gaps and workarounds
 
+- **TF32 matmuls are ON by default on Apple M5 GPUs (MLX 0.31.2).** fp32
+  matmul on the GPU stream had ~1e-3 *relative* error (10-bit mantissa)
+  vs numpy fp32's ~1e-6: a (2,64)@(64,256) matmul showed max abs gap 1.7e-2
+  (GPU) vs 5.9e-6 (CPU stream / numpy). This silently destroyed forward
+  parity (electron_feats max gap 0.10). Fix: `MLX_ENABLE_TF32=0`, set in
+  `mlxqmc/__init__.py` before MLX loads. After the fix, MLX fp32 forward
+  gaps sit *at* the JAX-fp32-vs-fp64 noise floor (e.g. h2 electron_feats
+  max 4.0e-5 vs floor 4.5e-5; h2 log|psi| max 2.3e-6 vs floor 2.5e-6).
+  Discovered by bisecting a single Linear layer; probe: found
+  `MLX_ENABLE_TF32` among env vars in libmlx.dylib strings.
+- Individual near-degenerate determinants (logdet close to its siblings but
+  matrix ill-conditioned) show fp32 logdet gaps up to ~0.1 on CH4 while
+  log|psi| stays at ~1e-4: cancellation inside those dets is intrinsic to
+  fp32, and their softmax weight makes the error irrelevant. Parity for
+  per-det logdets is therefore asserted contribution-weighted
+  (gap_i * softmax_weight_i), with the raw distribution reported.
+
 - See [capability_report.md](capability_report.md): no det/slogdet; all linalg
   decompositions CPU-stream-only. slogdet = lu_factor(CPU) + pivot parity.
 - fp32 finite differences cannot validate second derivatives (ε² amplifies

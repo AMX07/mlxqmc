@@ -1,0 +1,16 @@
+[project]
+name = "mlxqmc"
+version = "0.1.0"
+description = "Minimal MLX implementation of the Orbformer neural wavefunction"
+requires-python = ">=3.10"
+dependencies = ["mlx", "numpy"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mlxqmc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
