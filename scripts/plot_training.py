@@ -30,9 +30,12 @@ def steps_to_target(history):
     return None
 
 
+import sys
+
+suffix = sys.argv[1] if len(sys.argv) > 1 else "perturbed"
 runs = {}
 for name in ["adam", "spring"]:
-    with open(f"train_h2_{name}_mol.json") as f:
+    with open(f"train_h2_{name}_{suffix}.json") as f:
         runs[name] = json.load(f)
 
 fig, ax = plt.subplots(figsize=(8, 5))
@@ -51,8 +54,8 @@ ax.axhspan(TARGET - BAND, TARGET + BAND, color="green", alpha=0.12,
            label=f"target {TARGET} ± {BAND*1e3:.0f} mHa")
 ax.set_xlabel("training step")
 ax.set_ylabel("E (Ha), 25-step moving average")
-ax.set_ylim(-1.182, -1.158)
-ax.set_title("H$_2$ VMC fine-tuning from LAC: Adam vs SPRING (mol_params)")
+ax.set_ylim(-1.182, -1.10)
+ax.set_title("H$_2$ VMC training, perturbed init: Adam vs SPRING (mol_params)")
 ax.legend()
 fig.tight_layout()
 fig.savefig("h2_training_curves.png", dpi=150)

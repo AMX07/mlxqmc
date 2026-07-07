@@ -72,6 +72,37 @@ PYTHONPATH=thirdparty/oneqmc/src ORBFORMER_PICKLE_LOADING=1 \
 - **Sampler**: batched all-electron Metropolis with oneqmc's step-size
   adaptation (target acceptance 0.57).
 
+## Training (Phase 5): Adam baseline and MinSR/SPRING
+
+Single-molecule VMC fine-tuning from the LAC checkpoint
+(`scripts/train_vmc.py`), gradient `g = 2E[(E_clip − Ē)·∇θ log|Ψ|]` with
+oneqmc's clipping (median ± 5·mean|E − median|).
+
+**Adam baseline (P5a)** — trains the electron transformer + the cached
+per-geometry `mol_params` as leaf arrays. H₂ (512 walkers, 800 steps, 68 s):
+
+> E = **−1.17432 ± 0.00030 Ha** — within 0.2 mHa of the −1.1745 target.
+
+**SPRING (P5b)** — MinSR/SPRING natural gradient
+([`optim/spring.py`](src/mlxqmc/optim/spring.py), verified against an
+explicit P×P Fisher solve to 1e-4, momentum recursion tested). Trains the
+mol_params leaves (P ≈ 17.5k; the per-sample score matrix must be
+materialized, see PORTING_NOTES). Because the LAC start is already within
+~5 mHa for H₂, the optimizer race uses a perturbed initialization
+(`--perturb-init 0.5`, E₀ ≈ −1.105 Ha) with both optimizers on the same
+trainable set, seed, and sampling budget:
+
+| optimizer | steps to sustained ±2 mHa | final energy (Ha) |
+|---|---|---|
+| Adam (lr 1e-3) | 649 | −1.17315 ± 0.00144 |
+| **SPRING** (lr 0.02, μ=0.99, λ=1e-3) | **139** | **−1.17474 ± 0.00056** |
+
+SPRING/Adam steps ratio **0.21** (acceptance: ≤ 1/3).
+![H2 training curves](h2_training_curves.png)
+
+LiH stability: 300 SPRING steps from the LAC start train smoothly to
+**−8.07000 ± 0.00138 Ha** (exact ≈ −8.0702) with no divergences.
+
 ## Numerical findings (highlights — full list in PORTING_NOTES.md)
 
 - **MLX enables TF32 matmuls by default on M5-class GPUs** (~1e-3 relative
