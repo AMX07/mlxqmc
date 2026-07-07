@@ -38,6 +38,15 @@ def fl_input(r_flat: mx.array) -> FL:
     return FL(r_flat, mx.eye(n), mx.zeros((n,)))
 
 
+def fl_input_batched(r: mx.array) -> FL:
+    """Batched input (B, n): jacobian axis 0 is the config's own n coords;
+    batch elements are independent (block-diagonal jacobian, stored dense
+    per config as (n, B, n))."""
+    b, n = r.shape
+    j = mx.broadcast_to(mx.eye(n)[:, None, :], (n, b, n))
+    return FL(r, j, mx.zeros((b, n)))
+
+
 def is_fl(a: Arg) -> bool:
     return isinstance(a, FL)
 
@@ -242,18 +251,18 @@ def softmax(a: FL, axis: int) -> FL:
 
 
 def slogdet(a: FL) -> tuple[mx.array, FL]:
-    """slogdet over the last two axes of a batched (D, E, E) FL matrix.
+    """slogdet over the last two axes; any leading dims (batch, dets).
 
     Returns (sign, FL(logabsdet)). Rules:
         J_logdet[k] = tr(A^-1 J_k)
         L_logdet    = tr(A^-1 L) - sum_k tr(A^-1 J_k A^-1 J_k)
     """
     sign, logdet = slogdet_cf(a.x)
-    a_inv = inv(a.x)  # (D, E, E)
-    b = a_inv[None] @ a.j  # (n, D, E, E)
-    j = mx.einsum("kdaa->kd", b)
-    l1 = mx.einsum("dab,dba->d", a_inv, a.l)
-    l2 = mx.einsum("kdab,kdba->kd", b, b).sum(axis=0)
+    a_inv = inv(a.x)  # (..., E, E)
+    b = a_inv[None] @ a.j  # (n, ..., E, E)
+    j = mx.diagonal(b, axis1=-2, axis2=-1).sum(-1)  # tr per (k, ...)
+    l1 = (a_inv * mx.swapaxes(a.l, -1, -2)).sum(axis=(-1, -2))  # tr(A^-1 L)
+    l2 = (b * mx.swapaxes(b, -1, -2)).sum(axis=(-1, -2)).sum(axis=0)
     return mx.stop_gradient(sign), FL(logdet, j, l1 - l2)
 
 

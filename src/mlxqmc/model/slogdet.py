@@ -53,6 +53,12 @@ def to_f64_vjp(primals, cotangents, output):
     return _first(cotangents).astype(mx.float32, stream=mx.cpu)
 
 
+@to_f64.vmap
+def to_f64_vmap(inputs, axes):
+    a = _first(inputs)
+    return a.astype(mx.float64, stream=mx.cpu), axes if isinstance(axes, int) else axes[0]
+
+
 @mx.custom_function
 def to_f32(a: mx.array) -> mx.array:
     return a.astype(mx.float32, stream=mx.cpu)
@@ -61,6 +67,12 @@ def to_f32(a: mx.array) -> mx.array:
 @to_f32.vjp
 def to_f32_vjp(primals, cotangents, output):
     return _first(cotangents).astype(mx.float64, stream=mx.cpu)
+
+
+@to_f32.vmap
+def to_f32_vmap(inputs, axes):
+    a = _first(inputs)
+    return a.astype(mx.float32, stream=mx.cpu), axes if isinstance(axes, int) else axes[0]
 
 
 @inv.jvp
@@ -118,7 +130,17 @@ def slogdet_vjp(primals, cotangents, output):
 
 @slogdet.vmap
 def slogdet_vmap(inputs, axes):
+    # lu_factor is natively batched; inline the primal (calling the custom
+    # function from inside its own vmap rule re-enters vmap tracing and
+    # fails on the raw LUF primitive).
     a = _first(inputs)
     ax = axes if isinstance(axes, int) else axes[0]
     a = mx.moveaxis(a, ax, 0)
-    return slogdet(a), (0, 0)
+    with mx.stream(mx.cpu):
+        lu, pivots = mx.linalg.lu_factor(a)
+        diag = mx.diagonal(lu, axis1=-2, axis2=-1)
+        logabsdet = mx.log(mx.abs(diag)).sum(-1)
+        sign = mx.prod(mx.sign(diag), axis=-1)
+        idx = mx.arange(pivots.shape[-1])
+        parity = mx.prod(mx.where(pivots != idx, -1.0, 1.0), axis=-1)
+        return (sign * parity.astype(a.dtype), logabsdet), (0, 0)
