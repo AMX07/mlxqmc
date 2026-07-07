@@ -1,0 +1,14 @@
+{
+  "mol": "h2",
+  "framework": "mlx",
+  "energy": -1.169664424424991,
+  "stderr": 0.002179360992338489,
+  "variance": 0.013387832473699911,
+  "n_walkers": 128,
+  "n_samples": 40,
+  "decorr": 5,
+  "burn_in": 100,
+  "tau_final": 0.31530535221099854,
+  "wall_clock_burn_s": 0.2777252197265625,
+  "wall_clock_sample_s": 0.9456121921539307
+}

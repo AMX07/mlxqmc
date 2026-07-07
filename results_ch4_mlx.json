@@ -1,0 +1,14 @@
+{
+  "mol": "ch4",
+  "framework": "mlx",
+  "energy": -40.514733413159846,
+  "stderr": 0.002924646177879479,
+  "variance": 0.04416995478250549,
+  "n_walkers": 256,
+  "n_samples": 100,
+  "decorr": 10,
+  "burn_in": 300,
+  "tau_final": 0.06162084639072418,
+  "wall_clock_burn_s": 2.772075891494751,
+  "wall_clock_sample_s": 19.03748369216919
+}

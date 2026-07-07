@@ -1,0 +1,14 @@
+{
+  "mol": "ch4",
+  "framework": "jax-cpu-fp32",
+  "energy": -40.50880872771144,
+  "stderr": 0.0017836787316242125,
+  "variance": 0.04705232210060957,
+  "n_walkers": 256,
+  "n_samples": 100,
+  "decorr": 10,
+  "burn_in": 300,
+  "tau_final": 0.06565316589537841,
+  "wall_clock_burn_s": 6.006134986877441,
+  "wall_clock_sample_s": 108.47701978683472
+}
