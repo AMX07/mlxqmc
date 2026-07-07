@@ -90,3 +90,40 @@ SPEC.md and the oneqmc source, and perf observations.
   decompositions CPU-stream-only. slogdet = lu_factor(CPU) + pivot parity.
 - fp32 finite differences cannot validate second derivatives (ε² amplifies
   rounding); all derivative oracles compare against fp64 (numpy or JAX-CPU).
+- **MLX `custom_function.jvp` rules are ignored (0.31.2).** `mx.jvp` of a
+  function containing a custom node fails on the raw primitive ("Not
+  implemented for LUF"/"Inverse"), even though the `.jvp` rule is registered.
+  `.vjp` rules compose correctly with themselves, so the nested-AD oracle
+  uses reverse-over-reverse (`grad(grad(f)[i])[i]`), and the production
+  Laplacian is the forward-Laplacian library (no `mx.jvp` needed).
+- **MLX gather has no forward-mode rule for its backward scatter**
+  ("[scatter] JVP not yet implemented"), so `triu_indices`-style gathers in
+  the Jastrow were replaced by full pairwise matrices with constant
+  strict-upper-triangle masks.
+- **Metal flushes subnormals to zero.** `sqrt(d² + 1e-26)` at d=0 has a
+  second-derivative factor −0.25/(v·(d²+eps)) ≈ −2.5e38 whose denominator
+  (1e-39) flushes to 0 → inf → `0·inf = NaN` in masked terms. All diagonal /
+  coincident-point denominators are masked *before* the division (add eye to
+  d² or to r), which is exact because the corresponding coefficients are 0.
+- **Determinant block runs in fp64 on the CPU stream.** Near-singular dets
+  (cond ~1e6 on CH4 stress configs) have legitimately huge logdet-jacobians
+  (~1e5 entries, softmax weight ~3e-5 → O(3) contributions to ∇log|ψ|).
+  With the det block in fp32, MLX ended at ~5e-3 relative gradient error
+  (JAX-fp32: 4.5e-4; the gap is different-but-equally-valid fp32 rounding
+  amplified by the condition number — one Newton refinement of the inverse
+  does not fix it because the noise enters via the fp32 logsumexp/trace
+  chain). Running slogdet + signed-logsumexp in fp64 on the CPU stream
+  (native LAPACK dgetrf — Metal has no fp64, but this block was CPU-only
+  anyway) brings end-to-end gradient error to <1e-4. Cost is negligible
+  (n_det tiny E×E matrices). Note: this is a CPU fallback, not fp64
+  emulation on GPU (which stays out of scope).
+- **MLX places `astype` backward (and custom vjp rule bodies) on the
+  caller's default stream**, not the primal's stream — fp64 cotangents then
+  hit the GPU and raise. Fixes: `to_f64`/`to_f32` custom casts with
+  stream-pinned vjps, and `with mx.stream(mx.cpu)` inside every
+  slogdet/inv rule body.
+- `mx.custom_function` passes a *bare array* (not a tuple) for primals /
+  tangents / cotangents of single-argument functions.
+- Perf: FL forward (value+grad+laplacian) on CH4 is ~3.3 ms compiled
+  (~60x faster than the reverse-over-reverse oracle at ~199 ms).
+  `mx.compile` works through custom functions and the CPU-stream fp64 block.
