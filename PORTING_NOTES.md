@@ -67,6 +67,27 @@ SPEC.md and the oneqmc source, and perf observations.
   (folx returns only the total Laplacian); cross-checked
   `sum_i lap_i == folx total` per config in the generator.
 
+## Phase 5 (training) conventions and discrepancies
+
+- **Clipping**: SPEC said "median ± 5×MAD". oneqmc's
+  `MedianAbsDeviationClipAndMask` actually clips to median ±
+  width·**mean**(|E − median|) — mean absolute deviation from the median,
+  not the median absolute deviation, despite the class name. We follow the
+  source (width 5.0 per the LAC config).
+- oneqmc's training loss adds a determinant-balance penalty
+  (`det_penalty_weight` 1e-3) via a custom JVP; skipped here for
+  single-molecule fine-tuning (the penalty exists to keep determinants
+  balanced across a *chemical dataset* during pretraining).
+- Adam baseline trains transformer + mol_params jointly; SPRING trains the
+  mol_params leaves only (P ≈ 17.5k for H2): its per-sample score matrix
+  must be materialized, and the 3M-parameter transformer would need ~6 GB
+  per step. Per-sample scores use a plain backward-pass loop (3.4 ms/sample
+  on H2) since mx.vmap cannot cross the custom det-block nodes. The
+  steps-to-target comparison (SPRING vs Adam) is run on the *same*
+  mol-params trainable set for fairness.
+- The SPRING N×N kernel solve runs in numpy fp64 (N ≤ 512; negligible cost,
+  conditioning matters at mu=0.99).
+
 ## MLX gaps and workarounds
 
 - **TF32 matmuls are ON by default on Apple M5 GPUs (MLX 0.31.2).** fp32
