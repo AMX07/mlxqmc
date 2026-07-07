@@ -52,20 +52,30 @@ def test_fl_speedup_on_ch4(case, params):
         lap, grad = per_electron_laplacian_oracle(params, case.mol, case.mol_params, r)
         mx.eval(lap, grad)
 
-    def run_fl():
-        sign, out = log_psi_fl(params, case.mol, case.mol_params, r)
-        mx.eval(out.x, out.j, out.l)
+    def fl_fn(rr):
+        sign, out = log_psi_fl(params, case.mol, case.mol_params, rr)
+        return out.x, out.j, out.l
+
+    run_fl = mx.compile(fl_fn)  # production path is compiled
 
     run_oracle()
-    run_fl()  # warm up / compile
+    for _ in range(3):
+        mx.eval(*run_fl(r))  # warm up / compile
 
-    t0 = time.perf_counter()
-    run_oracle()
-    t_oracle = time.perf_counter() - t0
+    t_oracle = []
+    for _ in range(5):
+        t0 = time.perf_counter()
+        run_oracle()
+        t_oracle.append(time.perf_counter() - t0)
+    t_oracle = sorted(t_oracle)[2]
 
-    t0 = time.perf_counter()
-    run_fl()
-    t_fl = time.perf_counter() - t0
+    t_fl = []
+    for _ in range(5):
+        t0 = time.perf_counter()
+        for _ in range(10):
+            mx.eval(*run_fl(r))
+        t_fl.append((time.perf_counter() - t0) / 10)
+    t_fl = sorted(t_fl)[2]
 
     speedup = t_oracle / t_fl
     print(f"ch4 oracle: {t_oracle*1e3:.1f} ms, FL: {t_fl*1e3:.1f} ms, speedup: {speedup:.1f}x")

@@ -145,8 +145,18 @@ def log_psi_fl(params, mol: Molecule, mol_params, r_flat: mx.array):
                                         mol_params["final_linear_down"]))
     mos = fl.concat([mos_up, mos_down], axis=-2)  # (D, E, E)
 
-    det_signs, logdets = fl.slogdet(mos)
-    slater, sign = fl.signed_logsumexp(logdets, det_signs)
+    # Determinant block in fp64 on the CPU stream (Metal has no fp64; the
+    # linalg already runs on CPU). Near-singular determinants (cond ~1e6)
+    # amplify fp32 det-block arithmetic into ~5e-3 relative gradient error;
+    # in fp64 the end-to-end gradient error drops to <1e-4. The matrices are
+    # tiny (n_det x E x E), so the cost is negligible. See PORTING_NOTES.md.
+    from ..model.slogdet import to_f32, to_f64
+    with mx.stream(mx.cpu):
+        mos64 = fl.FL(to_f64(mos.x), to_f64(mos.j), to_f64(mos.l))
+        det_signs, logdets = fl.slogdet(mos64)
+        slater64, sign = fl.signed_logsumexp(logdets, det_signs)
+        slater = fl.FL(to_f32(slater64.x), to_f32(slater64.j), to_f32(slater64.l))
+        sign = sign.astype(mx.float32)
 
     # jastrow: diagonal masked into the value before the sqrt — the
     # second-derivative factor of sqrt(d2+1e-26) at d2=0 is -0.25e39, which

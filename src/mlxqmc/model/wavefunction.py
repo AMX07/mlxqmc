@@ -14,7 +14,7 @@ import mlx.core as mx
 
 from .geom import pairwise_diffs, triu_mask
 from .layers import softplus
-from .slogdet import slogdet
+from .slogdet import slogdet, to_f32, to_f64
 from .transformer import electron_transformer
 
 N_DETERMINANTS = 16
@@ -108,9 +108,18 @@ def signed_logsumexp(logs, signs):
 
 
 def log_psi(params, mol: Molecule, mol_params, r):
-    """r: (E, 3) -> (sign, log|psi|), both scalars."""
+    """r: (E, 3) -> (sign, log|psi|), both scalars.
+
+    The determinant block runs in fp64 on the CPU stream: near-singular
+    determinants (cond ~1e6) otherwise amplify fp32 arithmetic into ~5e-3
+    relative gradient error. Matrices are tiny, cost is negligible.
+    """
     mos = orbitals(params, mol, mol_params, r)
-    det_signs, det_logs = slogdet(mos)
-    slater_sum, sign = signed_logsumexp(det_logs, det_signs)
+    with mx.stream(mx.cpu):
+        mos64 = to_f64(mos)
+        det_signs, det_logs = slogdet(mos64)
+        slater_sum, sign = signed_logsumexp(det_logs, det_signs)
+        slater_sum = to_f32(slater_sum)
+        sign = sign.astype(mx.float32)
     jastrow = jastrow_factor(r, spins_of(mol), mol_params["jastrow_alphas"])
     return mx.stop_gradient(sign), slater_sum + jastrow
