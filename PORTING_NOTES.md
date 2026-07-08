@@ -67,6 +67,17 @@ SPEC.md and the oneqmc source, and perf observations.
   (folx returns only the total Laplacian); cross-checked
   `sum_i lap_i == folx total` per config in the generator.
 
+## Phase 4 (sampling) discrepancies
+
+- SPEC said "~50% acceptance"; oneqmc's `MetropolisSampler` default is
+  `target_acceptance = 0.57` with the adaptation law
+  `tau *= max(acceptance, 0.05) / 0.57` per step. Source wins; replicated
+  exactly (this is also what made same-seed MLX/JAX chains couple
+  step-for-step, since both frameworks draw threefry streams).
+- oneqmc's training-time determinant-entropy stats, walker age / max_age
+  resurrection, and blockwise sampling are not replicated (not needed for
+  single-molecule eval; `max_age=None` is the default anyway).
+
 ## Phase 5 (training) conventions and discrepancies
 
 - **Clipping**: SPEC said "median ± 5×MAD". oneqmc's

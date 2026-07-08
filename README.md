@@ -102,6 +102,7 @@ SPRING/Adam steps ratio **0.21** (acceptance: ≤ 1/3).
 
 LiH stability: 300 SPRING steps from the LAC start train smoothly to
 **−8.07000 ± 0.00138 Ha** (exact ≈ −8.0702) with no divergences.
+![LiH training curve](lih_training_curve.png)
 
 ## Numerical findings (highlights — full list in PORTING_NOTES.md)
 
