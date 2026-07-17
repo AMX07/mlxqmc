@@ -18,7 +18,12 @@ from mlxqmc.model import Molecule
 from mlxqmc.sampler import MetropolisSampler, init_walkers, local_energy_batched
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--mol", default="ch4", choices=["h2", "lih", "ch4"])
+parser.add_argument("--mol", default="ch4", choices=["h2", "lih", "ch4"],
+                    help="fixture molecule (cached JAX mol_params)")
+parser.add_argument("--xyz", default=None,
+                    help="evaluate an arbitrary molecule from an .xyz file "
+                         "using natively computed mol_params (no JAX)")
+parser.add_argument("--unit", default="angstrom", choices=["angstrom", "bohr"])
 parser.add_argument("--walkers", type=int, default=256)
 parser.add_argument("--burn-in", type=int, default=300)
 parser.add_argument("--samples", type=int, default=100)
@@ -27,13 +32,21 @@ parser.add_argument("--seed", type=int, default=0)
 parser.add_argument("--out", default=None)
 args = parser.parse_args()
 
-fix = np.load(f"tests/fixtures/{args.mol}_f64.npz")
 params = load_weights("weights")
-mol = Molecule(coords=mx.array(fix["nuc_coords"].astype(np.float32)),
-               charges=mx.array(fix["nuc_charges"].astype(np.float32)),
-               n_up=int(fix["n_up"]), n_down=int(fix["n_down"]))
-mol_params = {k.split("/", 1)[1]: mx.array(fix[k].astype(np.float32))
-              for k in fix.files if k.startswith("mol_params/")}
+if args.xyz:
+    from mlxqmc.io.geometry import load_xyz
+    from mlxqmc.model.molparams import compute_mol_params
+
+    mol = load_xyz(args.xyz, unit=args.unit)
+    mol_params = compute_mol_params(params, mol)
+    args.mol = args.xyz.rsplit("/", 1)[-1].removesuffix(".xyz")
+else:
+    fix = np.load(f"tests/fixtures/{args.mol}_f64.npz")
+    mol = Molecule(coords=mx.array(fix["nuc_coords"].astype(np.float32)),
+                   charges=mx.array(fix["nuc_charges"].astype(np.float32)),
+                   n_up=int(fix["n_up"]), n_down=int(fix["n_down"]))
+    mol_params = {k.split("/", 1)[1]: mx.array(fix[k].astype(np.float32))
+                  for k in fix.files if k.startswith("mol_params/")}
 
 sampler = MetropolisSampler(params, mol, mol_params, seed=args.seed)
 r = init_walkers(mol, args.walkers, seed=args.seed)

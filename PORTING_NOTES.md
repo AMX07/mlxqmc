@@ -67,6 +67,34 @@ SPEC.md and the oneqmc source, and perf observations.
   (folx returns only the total Laplacian); cross-checked
   `sum_i lap_i == folx total` per config in the generator.
 
+## Phase 6: native port of the x-independent modules
+
+- `mlxqmc.model.molparams` ports NucleiGNN + OrbitalGenerator + the
+  parameter-assembly glue natively (forward-only — no electron-position
+  derivatives ever flow through these). `compute_mol_params(params, mol)`
+  is a drop-in replacement for the JAX-generated cache; eval/training
+  scripts accept `--xyz file` and need no JAX at all.
+- Parity: every mol_params tensor matches the fp64 JAX reference at or
+  below the JAX-fp32 noise floor on all three fixture molecules AND on two
+  novel geometries with no fixture (stretched H2, distorted CH4) —
+  max gaps ~1e-6 relative (tests/test_molparams_native.py,
+  tests/test_molparams_novel_geometries.py).
+- **oneqmc bug replicated on purpose**: message_passing.py:61 calls
+  `edge_part.at[diag].set(0.0)` *without assigning the result* — a no-op
+  under JAX immutability, so despite the "We will set self-edges to 0"
+  comment, self-edges stay live. The trained checkpoint has this behavior
+  baked in, so the MLX port must (and does) keep self-edges live too;
+  fixture parity confirms it.
+- OrbitalGenerator uses a bespoke OrbLayerNorm: variance over the feature
+  axis, max-pooled over the *nuclei* axis, eps=1.0 (prevents upweighting
+  orbital components living on many nuclei). NucleiGNN uses plain
+  no_upscale_ln (eps=1.0) with a final LN after the blocks; its dense
+  blocks carry biases while the OrbitalGenerator's do not.
+- Orbital slots use the spd one-hot layout: nucleus with charge Z fills
+  rows at cumulative offset with slots Z(Z-1)/2 .. Z(Z+1)/2-1 of a
+  45-dim vocabulary (max_charge 9). Neutral molecules, identity orbital
+  permutation (all-active v0 restriction).
+
 ## Phase 4 (sampling) discrepancies
 
 - SPEC said "~50% acceptance"; oneqmc's `MetropolisSampler` default is

@@ -60,10 +60,16 @@ PYTHONPATH=thirdparty/oneqmc/src ORBFORMER_PICKLE_LOADING=1 \
   exponential envelopes, Jastrow factor, determinant assembly with
   slogdet + signed logsumexp — parity-tested per module against fp64 JAX
   fixtures ([tests/](tests/)).
-- **x-independent modules** (Orbital Generator, Nuclei MPNN) are *not*
-  ported: their outputs (`mol_params`, 7 tensors per geometry) are cached
-  from the JAX reference via `return_finetune_params=True` and consumed as
-  constants — exactly the boundary oneqmc itself uses for fine-tuning.
+- **x-independent modules** (Orbital Generator, Nuclei MPNN) are ported
+  natively as well (`mlxqmc.model.molparams`, forward-only): mol_params
+  match the fp64 JAX reference at the fp32 noise floor on the fixture
+  molecules *and* on novel geometries with no fixture. Any molecule in LAC
+  coverage runs end-to-end without JAX:
+
+  ```bash
+  .venv-mlx/bin/python scripts/eval_energy.py --xyz my_molecule.xyz
+  .venv-mlx/bin/python scripts/train_vmc.py  --xyz my_molecule.xyz --optimizer spring
+  ```
 - **Derivatives**: a forward-Laplacian mini-library (`mlxqmc.laplacian.fl`)
   propagates (value, jacobian, laplacian) triples through the network,
   property-tested rule by rule against nested AD and end-to-end against
@@ -135,11 +141,9 @@ fixtures/reference). Fixtures: `scripts/gen_fixtures.py --dtype 64|32`.
 
 ## Limitations (honest)
 
-- Single molecule, all electrons active (no masking/padding), elements
-  H–F only (LAC coverage), no ECPs.
-- x-independent modules come from the JAX cache; changing geometry requires
-  regenerating `mol_params` with the reference (Phase 6 stretch would port
-  them natively).
+- Single molecule per run; neutral, spin-balanced systems with all
+  electrons active (no masking/padding); elements H–F only (LAC
+  coverage), no ECPs.
 - fp32 forward (fp64 only in the determinant block); statistical agreement
   validated at small sample budgets (~10⁴–10⁵ local energies).
 - The determinant-balance penalty and multi-molecule machinery of oneqmc

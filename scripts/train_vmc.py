@@ -23,7 +23,12 @@ from mlxqmc.optim.trainer import VMCTrainer
 from mlxqmc.sampler import init_walkers
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--mol", default="h2", choices=["h2", "lih"])
+parser.add_argument("--mol", default="h2", choices=["h2", "lih"],
+                    help="fixture molecule (cached JAX mol_params)")
+parser.add_argument("--xyz", default=None,
+                    help="train an arbitrary molecule from an .xyz file using "
+                         "natively computed mol_params (no JAX)")
+parser.add_argument("--unit", default="angstrom", choices=["angstrom", "bohr"])
 parser.add_argument("--optimizer", default="adam", choices=["adam", "spring"])
 parser.add_argument("--train-set", default="mol", choices=["all", "mol"])
 parser.add_argument("--steps", type=int, default=800)
@@ -42,13 +47,21 @@ parser.add_argument("--out", default=None)
 args = parser.parse_args()
 lr = args.lr or (1e-3 if args.optimizer == "adam" else 0.02)
 
-fix = np.load(f"tests/fixtures/{args.mol}_f64.npz")
 params = load_weights("weights")
-mol = Molecule(coords=mx.array(fix["nuc_coords"].astype(np.float32)),
-               charges=mx.array(fix["nuc_charges"].astype(np.float32)),
-               n_up=int(fix["n_up"]), n_down=int(fix["n_down"]))
-mol_params = {k.split("/", 1)[1]: mx.array(fix[k].astype(np.float32))
-              for k in fix.files if k.startswith("mol_params/")}
+if args.xyz:
+    from mlxqmc.io.geometry import load_xyz
+    from mlxqmc.model.molparams import compute_mol_params
+
+    mol = load_xyz(args.xyz, unit=args.unit)
+    mol_params = compute_mol_params(params, mol)
+    args.mol = args.xyz.rsplit("/", 1)[-1].removesuffix(".xyz")
+else:
+    fix = np.load(f"tests/fixtures/{args.mol}_f64.npz")
+    mol = Molecule(coords=mx.array(fix["nuc_coords"].astype(np.float32)),
+                   charges=mx.array(fix["nuc_charges"].astype(np.float32)),
+                   n_up=int(fix["n_up"]), n_down=int(fix["n_down"]))
+    mol_params = {k.split("/", 1)[1]: mx.array(fix[k].astype(np.float32))
+                  for k in fix.files if k.startswith("mol_params/")}
 
 if args.perturb_init > 0:
     prng = np.random.default_rng(1234)  # shared across optimizers
