@@ -139,6 +139,33 @@ weights/             # converted LAC checkpoint (weights.npz + name_map.json)
 Environments: `.venv-mlx` (MLX side) and `.venv-jax` (CPU JAX + oneqmc for
 fixtures/reference). Fixtures: `scripts/gen_fixtures.py --dtype 64|32`.
 
+## Install & quickstart (MLX side only — no JAX needed)
+
+```bash
+git clone https://github.com/AMX07/mlxqmc && cd mlxqmc
+python3 -m venv .venv-mlx && .venv-mlx/bin/pip install -e . pytest matplotlib
+.venv-mlx/bin/python -m pytest tests/ -q               # correctness suite, ~7 s
+.venv-mlx/bin/python -m pytest tests/ -q -m benchmark  # timing-sensitive perf checks
+.venv-mlx/bin/python scripts/eval_energy.py --xyz your_molecule.xyz
+```
+
+The converted LAC weights and golden test fixtures ship in the repo (MIT,
+see NOTICE), so evaluation, training, and the full test suite run without
+the JAX environment. The `.venv-jax` setup (see `scripts/gen_fixtures.py`)
+is only needed to regenerate fixtures from the oneqmc reference.
+Requires Apple Silicon; pinned against MLX 0.31.x behavior (see
+PORTING_NOTES.md for version-specific workarounds).
+
+## License & attribution
+
+MIT (see [LICENSE](LICENSE)). The model architecture and the pretrained
+LAC checkpoint are from Microsoft's
+[oneqmc](https://github.com/microsoft/oneqmc) (MIT); `weights/` and the
+test fixtures are converted/derived from that checkpoint — see
+[NOTICE](NOTICE). This project is independent and not affiliated with
+Microsoft. An upstream bug found during the port is reported as
+[microsoft/oneqmc#11](https://github.com/microsoft/oneqmc/issues/11).
+
 ## Limitations (honest)
 
 - Single molecule per run; neutral, spin-balanced systems with all

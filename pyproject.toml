@@ -2,6 +2,8 @@
 name = "mlxqmc"
 version = "0.1.0"
 description = "Minimal MLX implementation of the Orbformer neural wavefunction"
+license = "MIT"
+authors = [{name = "Ansh Mittal"}]
 requires-python = ">=3.10"
 dependencies = ["mlx", "numpy"]
 
@@ -14,3 +16,5 @@ packages = ["src/mlxqmc"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not benchmark'"
+markers = ["benchmark: timing-sensitive; run standalone with -m benchmark"]

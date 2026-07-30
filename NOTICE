@@ -1,0 +1,30 @@
+mlxqmc — Orbformer on Apple MLX
+
+This project is an independent reimplementation of the Orbformer neural
+wavefunction for Apple's MLX framework. It is not affiliated with or
+endorsed by Microsoft.
+
+Third-party material:
+
+1. Orbformer / oneqmc (https://github.com/microsoft/oneqmc)
+   Copyright (c) Microsoft Corporation. MIT License.
+   - The model architecture and all reference behavior derive from the
+     oneqmc source code.
+   - `weights/weights.npz` + `weights/name_map.json` are a format
+     conversion (pickle -> npz, bit-exact) of the official pretrained LAC
+     checkpoint `checkpoints/lac/lac.chkpt` distributed in the oneqmc
+     repository under the MIT license (the oneqmc model card states the
+     model license as MIT).
+   - The `.npz` files under `tests/fixtures/` contain golden reference
+     outputs (and per-geometry parameters) computed by running the oneqmc
+     reference implementation with the LAC checkpoint; they are derivative
+     works of the checkpoint, included for test reproducibility.
+   - Conversion and fixture-generation scripts are in `scripts/`; anyone
+     can regenerate all derived files from the official checkpoint.
+
+2. folx (https://github.com/microsoft/folx), MIT License, is used (via the
+   oneqmc reference environment) only to generate golden Laplacian
+   fixtures; no folx code is included here.
+
+The oneqmc MIT license text is available at:
+https://github.com/microsoft/oneqmc/blob/main/LICENSE

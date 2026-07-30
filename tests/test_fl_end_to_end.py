@@ -5,6 +5,7 @@ import time
 
 import mlx.core as mx
 import numpy as np
+import pytest
 
 from mlxqmc.laplacian.fl_model import log_psi_fl
 from mlxqmc.laplacian.oracle import per_electron_laplacian_oracle
@@ -43,6 +44,7 @@ def test_fl_matches_folx(case, params):
     assert l.max() <= 1e-2
 
 
+@pytest.mark.benchmark
 def test_fl_speedup_on_ch4(case, params):
     if case.name != "ch4":
         return
